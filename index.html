@@ -340,28 +340,29 @@ input:focus,textarea:focus,select:focus{outline:2px solid var(--accent);outline-
   }
 
   // ---------- data ----------
+  var pollTimer=null;
   function subscribeData(){
     loadCategories();
     loadEntries();
-    sb.channel('tcvp-changes')
-      .on('postgres_changes', { event:'*', schema:'public', table:'entries' }, function(){ loadEntries(); })
-      .on('postgres_changes', { event:'*', schema:'public', table:'categories' }, function(){ loadCategories(); })
-      .subscribe();
+    if(pollTimer) clearInterval(pollTimer);
+    pollTimer = setInterval(function(){ loadCategories(); loadEntries(); }, 20000);
   }
   async function loadCategories(){
-    var res = await sb.from('categories').select('*').order('created_at', {ascending:true});
+    var res = await sb.rpc('rpc_list_categories', { p_username: session.username, p_password: session.password });
     categoriesLoaded = true;
-    categories = res.data || [];
+    if(!res.error) categories = res.data || [];
     renderAll();
   }
   async function loadEntries(){
-    var res = await sb.from('entries').select('*').order('entry_date', {ascending:false}).limit(2000);
+    var res = await sb.rpc('rpc_list_entries', { p_username: session.username, p_password: session.password });
     entriesLoaded = true;
-    entries = res.data || [];
-    entries.sort(function(a,b){
-      if(a.entry_date!==b.entry_date) return a.entry_date<b.entry_date?1:-1;
-      return new Date(b.created_at) - new Date(a.created_at);
-    });
+    if(!res.error){
+      entries = res.data || [];
+      entries.sort(function(a,b){
+        if(a.entry_date!==b.entry_date) return a.entry_date<b.entry_date?1:-1;
+        return new Date(b.created_at) - new Date(a.created_at);
+      });
+    }
     renderAll();
   }
 
